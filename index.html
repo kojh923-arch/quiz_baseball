@@ -38,7 +38,14 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .chip{background:rgba(255,250,245,.93);border-radius:5cqw;padding:1cqw 3.4cqw;font-weight:800;font-size:3.4cqw;box-shadow:0 .6cqw 0 rgba(120,100,160,.2);opacity:0;transition:opacity .2s}
 .chip.show{opacity:1}
 #pitchInfo{background:var(--lemon)}
-#combo{background:#ffd0dc;color:#d6456f}
+#gauge{position:absolute;left:50%;transform:translateX(-50%);top:31cqw;width:64cqw;background:rgba(255,250,245,.93);border-radius:5cqw;padding:1cqw 3cqw;box-shadow:0 .6cqw 0 rgba(120,100,160,.2);font-weight:800;font-size:3cqw;display:flex;align-items:center;gap:2cqw;pointer-events:none;white-space:nowrap}
+.gbar{flex:1;height:2.6cqw;background:#efe6fa;border-radius:2cqw;overflow:hidden}
+#gFill{height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ff9bb5);border-radius:2cqw;transition:width .4s}
+#gauge.full{background:#fff3b8;animation:glow .6s infinite alternate}
+@keyframes glow{from{box-shadow:0 0 0 0 rgba(255,209,102,.9)}to{box-shadow:0 0 0 2cqw rgba(255,209,102,0)}}
+#swingBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:4cqw;width:72cqw;padding:4.6cqw;border-radius:8cqw;background:#ff8aa5;color:#fff;font-weight:900;font-size:8cqw;box-shadow:0 1.4cqw 0 #e0668a;display:none;z-index:5}
+#swingBtn.show{display:block}
+#swingBtn:active{transform:translateX(-50%) translateY(1cqw);box-shadow:0 .3cqw 0 #e0668a}
 
 #msg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-weight:900;font-size:10.5cqw;white-space:nowrap;opacity:0;pointer-events:none;-webkit-text-stroke:1.6cqw #fff;paint-order:stroke fill;text-shadow:0 1cqw 0 rgba(120,100,160,.25);text-align:center;line-height:1.15}
 #msg.pop{animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
@@ -112,8 +119,10 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
     <div id="bases"><i class="b2"></i><i class="b3"></i><i class="b1"></i></div>
   </div>
 
-  <div id="chips"><div class="chip" id="pitchInfo"></div><div class="chip" id="combo"></div></div>
+  <div id="chips"><div class="chip" id="pitchInfo"></div></div>
+  <div id="gauge"><span id="gaugeTxt">⚡ 직접 치기</span><div class="gbar"><div id="gFill"></div></div></div>
   <div id="msg"></div>
+  <button id="swingBtn">⚾ 스윙!</button>
 
   <div id="zone">
     <div class="z" data-i="0">1</div><div class="z" data-i="1">2</div>
@@ -139,8 +148,9 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
       <div class="rules">
         <p>① 투수가 던지면 공이 들어올 <b>존 1곳</b>을 3초 안에 골라요.</p>
         <p>② 틀리면 <b>볼 또는 스트라이크</b>!</p>
-        <p>③ 맞히면 <b>퀴즈</b>가 나와요. 정답이면 안타, 오답이면 스트라이크!</p>
-        <p>④ 3이닝 동안 상대보다 많이 득점하면 승리!</p>
+        <p>③ 맞히면 <b>퀴즈</b>가 나와요. 정답이면 공을 쳐요(잡히면 아웃!), 오답이면 스트라이크!</p>
+        <p>④ 정답을 3번 맞히면 ⚡ <b>직접 치기</b> 찬스! 공이 동그라미에 들어올 때 스윙 버튼을 눌러요.</p>
+        <p>⑤ 3이닝 동안 상대보다 많이 득점하면 승리!</p>
       </div>
       <button class="btn" id="btnStart">게임 시작</button>
     </div>
@@ -177,11 +187,12 @@ const ZONE_TIME = 3;    // 존 선택 제한시간(초)
 const INNINGS   = 3;    // 한 경기 이닝 수
 
 const ROUNDS = [
-  {name:'예선', team:'새싹초',   ace:'꼬마 에이스 콩이',     spd:[78,92],   tend:.75, runs:5},
-  {name:'8강',  team:'번개초',   ace:'속사포 라온',         spd:[88,104],  tend:.68, runs:7},
-  {name:'4강',  team:'불꽃초',   ace:'불꽃 하준',           spd:[98,116],  tend:.60, runs:9},
-  {name:'결승', team:'챔피언초', ace:'전설의 강속구 서준',   spd:[108,128], tend:.55, runs:11},
+  {name:'예선', team:'새싹초',   ace:'꼬마 에이스 콩이',     spd:[78,92],   tend:.75, runs:3},
+  {name:'8강',  team:'번개초',   ace:'속사포 라온',         spd:[88,104],  tend:.68, runs:4},
+  {name:'4강',  team:'불꽃초',   ace:'불꽃 하준',           spd:[98,116],  tend:.60, runs:5},
+  {name:'결승', team:'챔피언초', ace:'전설의 강속구 서준',   spd:[108,128], tend:.55, runs:7},
 ];
+const GAUGE_GAIN = 34;   // 퀴즈 정답 1번당 직접 치기 게이지 증가량 (100이 차면 다음 공은 직접 치기)
 const STRIKE_RATE = 0.8; // 존을 틀렸을 때 스트라이크가 될 확률 (나머지는 볼)
 
 /* 샘플 문제 (나중에 교과 문제로 교체: q=문제, o=보기4개, a=정답 번호(0부터)) */
@@ -241,7 +252,7 @@ const cv=$('cv'), ctx=cv.getContext('2d');
 ctx.imageSmoothingEnabled=false;
 const W=180, H=320;
 const ZC=[{x:75,y:199},{x:105,y:199},{x:75,y:229},{x:105,y:229}]; // 존 4칸 중심
-const S={ball:null, pitcher:0, bat:-80, parts:[]};
+const S={ball:null, pitcher:0, bat:-80, parts:[], ring:false};
 
 function fr(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
 function pxLine(x0,y0,x1,y1,w,c){
@@ -331,7 +342,9 @@ function spawn(x,y,n){
 }
 function loop(now){
   const dt=Math.min(.05,(now-lastT)/1000); lastT=now;
-  drawField(now); drawPitcher(); drawBall(); drawBatter(); drawParts(dt);
+  drawField(now); drawPitcher();
+  if(S.ring){const r=9+Math.round(Math.sin(now/120));ctx.strokeStyle='#ffd166';ctx.lineWidth=1;ctx.strokeRect(90-r+.5,214-r+.5,r*2,r*2);}
+  drawBall(); drawBatter(); drawParts(dt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -340,7 +353,7 @@ requestAnimationFrame(loop);
 let G=null, round=0, deck=[];
 function genRuns(base){const total=Math.max(0,base+rand(5)-2);const a=new Array(INNINGS).fill(0);for(let i=0;i<total;i++)a[rand(INNINGS)]++;return a;}
 function newGame(r){
-  G={round:r,inning:1,outs:0,b:0,s:0,bases:[0,0,0],me:0,opp:0,combo:0,
+  G={round:r,inning:1,outs:0,b:0,s:0,bases:[0,0,0],me:0,opp:0,gauge:0,
      oppRuns:genRuns(ROUNDS[r].runs),endInning:false,over:false};
 }
 function innLabel(){return G.inning>INNINGS?`연장 ${G.inning-INNINGS}회`:`${G.inning}회`;}
@@ -356,8 +369,9 @@ function updateHud(){
   $('oppName').textContent=rd.team; $('innTxt').textContent=innLabel(); $('roundTxt').textContent=rd.name;
   setLights('lB',G.b); setLights('lS',G.s); setLights('lO',G.outs);
   ['b1','b2','b3'].forEach((c,i)=>document.querySelector('#bases .'+c).classList.toggle('on',!!G.bases[i]));
-  const cb=$('combo');
-  if(G.combo>=2){cb.textContent=`🔥 콤보 ×${G.combo}`;cb.classList.add('show');} else cb.classList.remove('show');
+  $('gFill').style.width=G.gauge+'%';
+  $('gauge').classList.toggle('full',G.gauge>=100);
+  $('gaugeTxt').textContent=G.gauge>=100?'⚡ 다음 공은 직접 치기!':'⚡ 직접 치기';
 }
 function setTip(t){$('tipTxt').textContent=t;$('tip').style.opacity=t?1:0;}
 function flash(text,color,ms=900){
@@ -383,14 +397,14 @@ function applyHit(n){
   if(n>=4) runs++; else nb[n-1]=1;
   G.bases=nb; score(runs); return runs;
 }
+// 퀴즈 정답 후 타구: 아웃 30 / 1루타 30 / 2루타 15 / 3루타 15 / 홈런 10  (0=아웃)
 function rollHit(){
-  const c=Math.min(G.combo,5);
-  const hr=10+2*c, t3=15+c, t2=25; // 기본: 1루타 50 / 2루타 25 / 3루타 15 / 홈런 10 (콤보 시 장타 소폭 증가)
-  let r=Math.random()*100;
-  if(r<hr) return 4; r-=hr;
-  if(r<t3) return 3; r-=t3;
-  if(r<t2) return 2;
-  return 1;
+  const r=Math.random()*100;
+  if(r<30) return 0;
+  if(r<60) return 1;
+  if(r<75) return 2;
+  if(r<90) return 3;
+  return 4;
 }
 function doOut(){G.outs++;G.b=0;G.s=0;if(G.outs>=3)G.endInning=true;updateHud();}
 
@@ -484,13 +498,91 @@ async function ball(){
   if(G.b>=4){await flash('볼넷! 출루','#3fbf7f',1000);walk();G.b=0;G.s=0;updateHud();}
 }
 
+function fieldOut(sx,sy){
+  const tx=30+Math.random()*120, ty=118+Math.random()*10;
+  return tween(750,t=>{S.ball={x:lerp(sx,tx,t),y:lerp(sy,ty,t)-Math.sin(Math.PI*t)*40,s:Math.max(2,7-4*t)};});
+}
+// 타구 결과 처리 (type 0=아웃, 1~4=안타~홈런)
+async function doHit(type,tgt,prefix){
+  if(type===0){
+    const f=flash('뜬공 아웃! 아쉬워요','#8a7ff0',1300);
+    await fieldOut(tgt.x,tgt.y); S.ball=null; await f; doOut(); return;
+  }
+  if(prefix) await flash(prefix,'#ff9a1f',500);
+  spawn(tgt.x,tgt.y,14);
+  if(type===4){const g=$('game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');}
+  const label=({1:'안타!',2:'2루타!',3:'3루타!!',4:'홈런!!!'})[type];
+  const f=flash(label,type>=3?'#ff5f8f':'#ff7aa2',1400);
+  await hitFlight(type,tgt.x,tgt.y);
+  S.ball=null; await f;
+  G.b=0;G.s=0;
+  const runs=applyHit(type); updateHud();
+  if(runs>0) await flash(`+${runs}점 득점!`,'#6f8cff',900);
+}
+
+/* 직접 치기: 공이 동그라미에 도착하는 순간에 맞춰 스윙 버튼을 누른다. 결과는 도착 시각과 누른 시각의 차이(ms) */
+function swingChallenge(pt){
+  return new Promise(res=>{
+    const MS=1300, LATE=500, tx=90, ty=214, t0=performance.now(), arrive=t0+MS;
+    let done=false; const btn=$('swingBtn'), game=$('game');
+    S.ring=true; btn.classList.add('show');
+    function finish(diff){
+      if(done) return; done=true; S.ring=false; btn.classList.remove('show');
+      game.removeEventListener('pointerdown',tap); document.removeEventListener('keydown',key);
+      res(diff);
+    }
+    function tap(){ finish(performance.now()-arrive); }
+    function key(e){ if(e.code==='Space'){e.preventDefault();tap();} }
+    function frame(now){
+      if(done) return;
+      S.ball=ballPos(Math.max(0,Math.min(1,(now-t0)/MS)),tx,ty,pt.curve);
+      if(now>arrive+LATE){ finish(null); return; }
+      requestAnimationFrame(frame);
+    }
+    game.addEventListener('pointerdown',tap); document.addEventListener('keydown',key);
+    requestAnimationFrame(frame);
+  });
+}
+async function chancePitch(pt){
+  G.gauge=0; updateHud();
+  await flash('⚡ 찬스! 직접 쳐라!','#ff9a1f',700);
+  setTip('공이 동그라미에 들어올 때 스윙!');
+  await tween(160,t=>{S.pitcher=0.5+t*0.5;});
+  const diff=await swingChallenge(pt);
+  setTip('');
+  const a=diff===null?9999:Math.abs(diff);
+  let type=-1,label='';
+  if(a<=110){type=4;label='퍼펙트!';}
+  else if(a<=220){type=Math.random()<.5?3:2;label='굿!';}
+  else if(a<=350){type=Math.random()<.4?2:1;label='나이스!';}
+  else if(a<=500){type=1;label='아슬아슬!';}
+  const tgt={x:90,y:214};
+  if(type<0){
+    await tween(190,t=>{S.bat=lerp(-80,30,t);}); S.ball=null;
+    await strike(diff===null?'놓쳤어요! 스트라이크':(diff<0?'너무 빨라요! 스트라이크':'헛스윙! 스트라이크'));
+  } else {
+    await tween(120,t=>{S.bat=lerp(-80,12,t);});
+    S.ball={x:tgt.x,y:tgt.y,s:7};
+    await doHit(type,tgt,label);
+  }
+}
+async function endPitch(){
+  resetZone();
+  await tween(250,t=>{S.bat=lerp(S.bat,-80,t);S.pitcher=lerp(S.pitcher,0,t);});
+  S.bat=-80;S.pitcher=0;S.ball=null;S.ring=false;
+  $('pitchInfo').classList.remove('show');
+  updateHud();
+}
+
 async function playPitch(){
+  const chance=G.gauge>=100;
   const rd=ROUNDS[G.round], pt=PITCHES[rand(PITCHES.length)];
   const spd=Math.round(lerp(rd.spd[0],rd.spd[1],Math.random())+pt.dv);
   const pi=$('pitchInfo'); pi.textContent=`${pt.n} ${spd}km/h`; pi.classList.add('show');
   S.ball=null; resetZone();
   setTip('투수가 와인드업!');
   await tween(800,t=>{S.pitcher=t*0.5;});
+  if(chance){ await chancePitch(pt); await endPitch(); return; }
   const real=chooseZone(pt,rd.tend);
   setTip(`공이 들어올 곳을 골라! (${pt.hint})`);
   const picked=await pickPhase();
@@ -513,30 +605,17 @@ async function playPitch(){
     const ok=await runQuiz();
     zoneEl.classList.add('show');
     if(ok){
-      G.combo++;
+      G.gauge=Math.min(100,G.gauge+GAUGE_GAIN); updateHud();
       await Promise.all([tween(170,t=>{S.bat=lerp(-80,12,t);}),flight(tgt.x,tgt.y,pt.curve,0.62,1,170)]);
-      const type=rollHit();
-      spawn(tgt.x,tgt.y,14);
-      if(type===4) {$('game').classList.remove('shake');void $('game').offsetWidth;$('game').classList.add('shake');}
-      const label=({1:'안타!',2:'2루타!',3:'3루타!!',4:'홈런!!!'})[type];
-      const f=flash(label,type>=3?'#ff5f8f':'#ff7aa2',1400);
-      await hitFlight(type,tgt.x,tgt.y);
-      S.ball=null; await f;
-      G.b=0;G.s=0;
-      const runs=applyHit(type); updateHud();
-      if(runs>0) await flash(`+${runs}점 득점!`,'#6f8cff',900);
+      await doHit(rollHit(),tgt,'');
     } else {
-      G.combo=0; updateHud();
+      updateHud();
       await Promise.all([tween(190,t=>{S.bat=lerp(-80,30,t);}),flight(tgt.x,tgt.y,pt.curve,0.62,1,170)]);
       S.ball=null;
       await strike('헛스윙! 스트라이크');
     }
   }
-  resetZone();
-  await tween(250,t=>{S.bat=lerp(S.bat,-80,t);S.pitcher=lerp(S.pitcher,0,t);});
-  S.bat=-80;S.pitcher=0;S.ball=null;
-  $('pitchInfo').classList.remove('show');
-  updateHud();
+  await endPitch();
 }
 
 async function endInning(){
