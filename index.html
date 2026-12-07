@@ -251,9 +251,9 @@ function tween(ms, fn){
 const cv=$('cv'), ctx=cv.getContext('2d');
 const W=180, H=320;
 const ZC=[{x:75,y:199},{x:105,y:199},{x:75,y:229},{x:105,y:229}];
-const S={ball:null, pitcher:0, bat:-80, parts:[], ring:false};
+const S={ball:null, pitcher:0, swing:null, parts:[], ring:false};
 const sprites=Object.fromEntries(
-  ['batter-ready','batter-swing','pitcher-ready','pitcher-throw'].map(name=>{
+  ['batter-ready','batter-load','batter-contact','batter-swing','pitcher-ready','pitcher-throw'].map(name=>{
     const image=new Image();
     image.src='assets/'+name+'.webp';
     return [name,image];
@@ -295,14 +295,38 @@ function drawPitcher(){
   drawSprite(sprites[throwing?'pitcher-throw':'pitcher-ready'],
     x,149.5-windup*.65,36,throwing ? .08 : -windup*.1);
 }
+// The animation reaches contact when the final segment of the pitch ends.
+function swingBat(ms){
+  S.swing={start:performance.now(), contactMs:ms, recover:null};
+  return tween(ms,()=>{});
+}
+function batterPose(now){
+  const swing=S.swing;
+  const ready=['batter-ready',35,91,Math.sin(now/465)*.014];
+  if(!swing) return ready;
+  if(swing.recover!==null){
+    const progress=Math.min(1,Math.max(0,(now-swing.recover)/250));
+    if(progress>=.55) return ['batter-ready',lerp(38,35,progress),91,(1-progress)*.08];
+    return ['batter-swing',lerp(50,48,progress/.55),91,lerp(.04,-.08,progress/.55)];
+  }
+
+  const elapsed=now-swing.start;
+  const progress=Math.max(0,elapsed/swing.contactMs);
+  if(progress<.22) return ['batter-ready',35-progress*10,91,-progress*.32];
+  if(progress<.74){
+    const load=(progress-.22)/.52;
+    return ['batter-load',lerp(41,38,load),87,lerp(-.055,.045,load)];
+  }
+  if(elapsed<swing.contactMs+44){
+    return ['batter-contact',53,87,Math.min(.04,(progress-1)*.12)];
+  }
+  const follow=Math.min(1,(elapsed-swing.contactMs-44)/95);
+  return ['batter-swing',lerp(49,50,follow),91,lerp(-.04,.04,follow)];
+}
 function drawBatter(now){
-  const swing=Math.max(0,Math.min(1,(S.bat+80)/110));
-  const batting=swing>=.43;
-  const x=35+swing*5+(batting?8:0), y=268;
-  ellipse(ctx,x,y,23,4.5,'#51301665');
-  const breathing=Math.sin(now/465)*.014;
-  drawSprite(sprites[batting?'batter-swing':'batter-ready'],
-    x,y,91,batting ? (swing-.7)*.12 : breathing+swing*.2);
+  const [pose,x,height,angle]=batterPose(now);
+  ellipse(ctx,38,268,23,4.5,'#51301665');
+  drawSprite(sprites[pose].naturalWidth?sprites[pose]:sprites['batter-ready'],x,268,height,angle);
 }
 
 function drawBall(){
@@ -516,12 +540,13 @@ async function doHit(type,tgt,prefix){
     const f=flash('뜬공 아웃! 아쉬워요','#8a7ff0',1300);
     await fieldOut(tgt.x,tgt.y); S.ball=null; await f; doOut(); return;
   }
-  if(prefix) await flash(prefix,'#ff9a1f',500);
   spawn(tgt.x,tgt.y,14);
   if(type===4){const g=$('game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');}
   const label=({1:'안타!',2:'2루타!',3:'3루타!!',4:'홈런!!!'})[type];
+  const flight=hitFlight(type,tgt.x,tgt.y);
+  if(prefix) await flash(prefix,'#ff9a1f',500);
   const f=flash(label,type>=3?'#ff5f8f':'#ff7aa2',1400);
-  await hitFlight(type,tgt.x,tgt.y);
+  await flight;
   S.ball=null; await f;
   G.b=0;G.s=0;
   const runs=applyHit(type); updateHud();
@@ -566,18 +591,21 @@ async function chancePitch(pt){
   else if(a<=500){type=1;label='아슬아슬!';}
   const tgt={x:90,y:214};
   if(type<0){
-    await tween(190,t=>{S.bat=lerp(-80,30,t);}); S.ball=null;
+    if(diff!==null) await swingBat(170);
+    S.ball=null;
     await strike(diff===null?'놓쳤어요! 스트라이크':(diff<0?'너무 빨라요! 스트라이크':'헛스윙! 스트라이크'));
   } else {
-    await tween(120,t=>{S.bat=lerp(-80,12,t);});
+    await swingBat(120);
     S.ball={x:tgt.x,y:tgt.y,s:7};
     await doHit(type,tgt,label);
   }
 }
 async function endPitch(){
   resetZone();
-  await tween(250,t=>{S.bat=lerp(S.bat,-80,t);S.pitcher=lerp(S.pitcher,0,t);});
-  S.bat=-80;S.pitcher=0;S.ball=null;S.ring=false;
+  if(S.swing) S.swing.recover=performance.now();
+  const pitcher=S.pitcher;
+  await tween(250,t=>{S.pitcher=lerp(pitcher,0,t);});
+  S.swing=null;S.pitcher=0;S.ball=null;S.ring=false;
   $('pitchInfo').classList.remove('show');
   updateHud();
 }
@@ -614,11 +642,11 @@ async function playPitch(){
     zoneEl.classList.add('show');
     if(ok){
       G.gauge=Math.min(100,G.gauge+GAUGE_GAIN); updateHud();
-      await Promise.all([tween(170,t=>{S.bat=lerp(-80,12,t);}),flight(tgt.x,tgt.y,pt.curve,0.62,1,170)]);
+      await Promise.all([swingBat(170),flight(tgt.x,tgt.y,pt.curve,0.62,1,170)]);
       await doHit(rollHit(),tgt,'');
     } else {
       updateHud();
-      await Promise.all([tween(190,t=>{S.bat=lerp(-80,30,t);}),flight(tgt.x,tgt.y,pt.curve,0.62,1,170)]);
+      await Promise.all([swingBat(170),flight(tgt.x,tgt.y,pt.curve,0.62,1,170)]);
       S.ball=null;
       await strike('헛스윙! 스트라이크');
     }
@@ -651,7 +679,7 @@ function startRound(){
   setTip(''); showOv('intro');
 }
 async function runGame(){
-  hideOv(); S.ball=null;S.bat=-80;S.pitcher=0;resetZone();updateHud();
+  hideOv(); S.ball=null;S.swing=null;S.pitcher=0;resetZone();updateHud();
   await flash('플레이볼!','#6f8cff',900);
   while(!G.over){
     await playPitch();
