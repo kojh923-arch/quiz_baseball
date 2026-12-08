@@ -63,6 +63,12 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 
 #pickWrap{position:absolute;left:25%;width:50%;top:78.4%;height:2.2cqw;border-radius:2cqw;background:rgba(255,255,255,.7);overflow:hidden;opacity:0;transition:opacity .2s}
 #pickWrap.show{opacity:1}
+#ctrl{position:absolute;left:10%;width:80%;top:79%;display:none;z-index:4}
+#ctrl.show{display:block}
+#ctrlTrack{position:relative;height:7cqw;border-radius:4cqw;background:linear-gradient(90deg,#ffc2cf 0%,#fff3b8 30%,#bff0d2 42%,#8fe3b0 50%,#bff0d2 58%,#fff3b8 70%,#ffc2cf 100%);box-shadow:0 .8cqw 0 rgba(120,100,160,.25);border:.6cqw solid #fff}
+#ctrlNeedle{position:absolute;top:-1.6cqw;width:1.6cqw;height:9cqw;margin-left:-.8cqw;background:#4a4560;border-radius:1cqw}
+#ctrlLbl{text-align:center;font-weight:900;font-size:3.6cqw;margin-bottom:1.2cqw;color:#4a4560}
+#ctrlLbl span{background:rgba(255,250,245,.93);border-radius:3cqw;padding:.8cqw 3cqw}
 #pickBar{height:100%;width:100%;background:linear-gradient(90deg,#ff9bb5,#ffd166);border-radius:2cqw}
 #tip{position:absolute;left:4cqw;right:4cqw;top:82%;text-align:center;font-weight:800;font-size:3.7cqw;line-height:1.45}
 #tip span{display:inline-block;background:rgba(255,250,245,.93);border-radius:3cqw;padding:1.4cqw 3.6cqw;box-shadow:0 .6cqw 0 rgba(120,100,160,.2)}
@@ -129,6 +135,7 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
     <div class="z" data-i="2">3</div><div class="z" data-i="3">4</div>
   </div>
   <div id="pickWrap"><div id="pickBar"></div></div>
+  <div id="ctrl"><div id="ctrlLbl"><span id="ctrlTxt">가운데에서 딱! 눌러요</span></div><div id="ctrlTrack"><div id="ctrlNeedle"></div></div></div>
   <div id="tip"><span id="tipTxt"></span></div>
 
   <div id="quiz">
@@ -150,7 +157,8 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
         <p>② 틀리면 <b>볼 또는 스트라이크</b>!</p>
         <p>③ 맞히면 <b>퀴즈</b>가 나와요. 정답이면 공을 쳐요(잡히면 아웃!), 오답이면 스트라이크!</p>
         <p>④ 정답을 3번 맞히면 ⚡ <b>직접 치기</b> 찬스! 공이 동그라미에 들어올 때 스윙 버튼을 눌러요.</p>
-        <p>⑤ 3이닝 동안 상대보다 많이 득점하면 승리!</p>
+        <p>⑤ 수비 때는 내가 투수! 던질 존을 고르고 제구 게이지 가운데에서 눌러요.</p>
+        <p>⑥ 3이닝 동안 상대보다 많이 득점하면 승리!</p>
       </div>
       <button class="btn" id="btnStart">게임 시작</button>
     </div>
@@ -698,16 +706,90 @@ async function playPitch(){
   await endPitch();
 }
 
+/* ================= 수비(우리 투수) ================= */
+// 제구 게이지 속도: 우리가 크게 앞서면 빨라지고, 점수 차가 좁혀지면 다시 느려진다
+function ctrlSpeed(){
+  const lead=G.me-G.opp;
+  if(lead>=7) return 2.3;   // 왕복/초
+  if(lead>=4) return 1.7;
+  return 1.0;
+}
+function controlGauge(){
+  return new Promise(res=>{
+    const el=$('ctrl'), nd=$('ctrlNeedle'), spd=ctrlSpeed();
+    $('ctrlTxt').textContent=spd>1?'⚡ 게이지가 빨라졌어요! 가운데에서 딱!':'가운데에서 딱! 눌러요';
+    el.classList.add('show');
+    const t0=performance.now(); let done=false, pos=0;
+    const btn=$('swingBtn'); btn.textContent='🎯 던지기!'; btn.classList.add('show');
+    function frame(now){
+      if(done) return;
+      const ph=((now-t0)/1000*spd)%1; pos=ph<.5?ph*2:2-ph*2;
+      nd.style.left=(pos*100)+'%';
+      if(now-t0>6000) return finish();
+      requestAnimationFrame(frame);
+    }
+    function finish(){
+      if(done) return; done=true; el.classList.remove('show'); btn.classList.remove('show'); btn.textContent='⚾ 스윙!';
+      $('game').removeEventListener('pointerdown',finish); document.removeEventListener('keydown',key);
+      res(Math.abs(pos-.5)*2); // 0=정가운데, 1=끝
+    }
+    function key(e){if(e.code==='Space'){e.preventDefault();finish();}}
+    setTimeout(()=>{ if(!done){$('game').addEventListener('pointerdown',finish);document.addEventListener('keydown',key);} },150);
+    requestAnimationFrame(frame);
+  });
+}
+function oppScore(n){if(n>0)G.opp+=n;}
+function oppWalk(){let [b1,b2,b3]=G.bases;if(b1&&b2&&b3)oppScore(1);if(b1&&b2)b3=1;if(b1)b2=1;b1=1;G.bases=[b1,b2,b3];}
+function oppHit(n){let runs=0;const nb=[0,0,0];
+  for(let i=2;i>=0;i--){if(G.bases[i]){const d=i+1+n;if(d>=4)runs++;else nb[d-1]=1;}}
+  if(n>=4)runs++;else nb[n-1]=1; G.bases=nb; oppScore(runs); return runs;}
+async function defensePitch(){
+  const rd=ROUNDS[G.round];
+  S.ball=null; resetZone();
+  setTip('어디로 던질까? 존을 골라요!');
+  let z=await pickPhase(); if(z<0) z=rand(4);
+  zoneBtns.forEach((b,i)=>b.classList.add(i===z?'real':'dim')); zoneEl.classList.add('show');
+  setTip('');
+  const a=await controlGauge();
+  let q,lbl,col;
+  if(a<=.16){q=0;lbl='완벽한 제구!';col='#3fbf7f';}
+  else if(a<=.45){q=1;lbl='좋은 공!';col='#6f8cff';}
+  else {q=2;lbl='제구 실패…';col='#ff7aa2';}
+  const f=flash(lbl,col,700);
+  await tween(700,t=>{S.pitcher=t;});
+  // 제구 실패면 공이 가운데로 몰리거나 빠진다
+  let tgt=ZC[z]; if(q===2) tgt=Math.random()<.5?{x:90,y:214}:{x:ZC[z].x+(z%2?24:-24),y:ZC[z].y};
+  await flight(tgt.x,tgt.y,0,0,1,480); await f;
+  const r=Math.random();
+  const odds=[[.75,.05],[.55,.15],[.10,.45]][q]; // [스트라이크, 볼], 나머지 = 타자가 친다
+  if(r<odds[0]){ S.ball=null; G.s++; updateHud(); await flash('스트라이크!','#ffb300',800);
+    if(G.s>=3){await flash('삼진 아웃!','#3fbf7f',900);doOut();} }
+  else if(r<odds[0]+odds[1]){ S.ball=null; G.b++; updateHud(); await flash('볼!','#ff7aa2',700);
+    if(G.b>=4){await flash(`${rd.team} 볼넷`,'#ff7aa2',900);oppWalk();G.b=0;G.s=0;updateHud();} }
+  else {
+    await tween(170,t=>{S.bat=lerp(-80,12,t);});
+    const type=rollHit();
+    if(type===0){ const f2=flash('잡았다! 아웃!','#3fbf7f',1100); await fieldOut(tgt.x,tgt.y); S.ball=null; await f2; doOut(); }
+    else { const f2=flash(`${rd.team} ${({1:'안타',2:'2루타',3:'3루타',4:'홈런'})[type]}…`,'#ff7aa2',1200);
+      await hitFlight(type,tgt.x,tgt.y); S.ball=null; await f2;
+      G.b=0;G.s=0; const runs=oppHit(type); updateHud();
+      if(runs>0) await flash(`${rd.team} +${runs}점`,'#ff7aa2',900); }
+  }
+  resetZone();
+  await tween(250,t=>{S.bat=lerp(S.bat,-80,t);S.pitcher=lerp(S.pitcher,0,t);});
+  S.bat=-80;S.pitcher=0;S.ball=null;
+}
 async function endInning(){
   G.endInning=false;
   const rd=ROUNDS[G.round];
   await flash('3아웃! 공수 교대','#8a7ff0',1000);
-  setTip(`${rd.team} 공격 중...`);
-  const add=G.inning<=INNINGS?G.oppRuns[G.inning-1]:(Math.random()<.5?1:0);
-  await sleep(700);
-  G.opp+=add; updateHud();
-  await flash(add?`${rd.team} ${add}점!`:`${rd.team} 무득점!`,add?'#ff7aa2':'#3fbf7f',1000);
-  G.outs=0;G.b=0;G.s=0;G.bases=[0,0,0];
+  G.outs=0;G.b=0;G.s=0;G.bases=[0,0,0]; updateHud();
+  await flash('수비 시작! 내가 투수','#6f8cff',1000);
+  $('pitchInfo').textContent=`${rd.team} 공격`; $('pitchInfo').classList.add('show');
+  while(!G.endInning) await defensePitch();
+  G.endInning=false; $('pitchInfo').classList.remove('show');
+  await flash('수비 끝!','#3fbf7f',800);
+  G.outs=0;G.b=0;G.s=0;G.bases=[0,0,0]; updateHud();
   if(G.inning>=INNINGS && G.me!==G.opp){G.over=true;return;}
   G.inning++; updateHud();
   await flash(`${innLabel()} 시작!`,'#6f8cff',800);
