@@ -11,6 +11,14 @@ html,body{margin:0;height:100%;background:#37324a;font-family:"Pretendard","Malg
 body{display:flex;align-items:center;justify-content:center}
 #game{position:relative;width:min(100vw,calc(100dvh*9/16));aspect-ratio:9/16;container-type:inline-size;overflow:hidden;background:#2e7956 url("assets/stadium.webp") center / 100% 100% no-repeat}
 #game.shake{animation:shake .5s}
+#game.punch canvas{animation:punch .35s ease-out}
+@keyframes punch{0%{transform:scale(1)}30%{transform:scale(1.045)}100%{transform:scale(1)}}
+#flashFx{position:absolute;inset:0;background:radial-gradient(circle at 50% 66%,#fffbe6 0%,#fff3b800 55%);opacity:0;pointer-events:none;z-index:2}
+#flashFx.on{animation:fx .35s ease-out}
+@keyframes fx{0%{opacity:1}100%{opacity:0}}
+#hrBanner{position:absolute;left:0;right:0;top:30%;text-align:center;font-weight:900;font-size:15cqw;color:#ffd166;-webkit-text-stroke:1.4cqw #8a3b5a;paint-order:stroke fill;text-shadow:0 1.4cqw 0 rgba(90,40,80,.35);opacity:0;pointer-events:none;z-index:4;letter-spacing:.5cqw}
+#hrBanner.on{animation:hrb 2s ease-out}
+@keyframes hrb{0%{opacity:0;transform:scale(2.4) rotate(-8deg)}15%{opacity:1;transform:scale(.95) rotate(-3deg)}25%{transform:scale(1.05) rotate(-3deg)}80%{opacity:1}100%{opacity:0;transform:scale(1) rotate(-3deg) translateY(-6cqw)}}
 @keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-1.2cqw,.8cqw)}40%{transform:translate(1.2cqw,-.8cqw)}60%{transform:translate(-.8cqw,-.6cqw)}80%{transform:translate(.8cqw,.6cqw)}}
 canvas{position:absolute;inset:0;width:100%;height:100%}
 button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
@@ -156,6 +164,8 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
   <div id="chips"><div class="chip" id="pitchInfo"></div></div>
   <div id="gauge"><span id="gaugeTxt">⚡ 직접 치기</span><div class="gbar"><div id="gFill"></div></div></div>
   <div id="msg"></div>
+  <div id="flashFx"></div>
+  <div id="hrBanner">HOME RUN!</div>
   <button id="swingBtn">⚾ 스윙!</button>
 
   <div id="zone">
@@ -413,9 +423,13 @@ function drawBatter(now){
   ctx.filter='none';
 }
 
+const trail=[];
 function drawBall(){
   const b=S.ball;
-  if(!b) return;
+  if(!b){trail.length=0;return;}
+  trail.push({x:b.x,y:b.y,s:b.s}); if(trail.length>7) trail.shift();
+  trail.forEach((p,i)=>{ctx.globalAlpha=(i+1)/trail.length*.28;ellipse(ctx,p.x,p.y,p.s*.5,p.s*.5,'#fffaf0');});
+  ctx.globalAlpha=1;
   const r=b.s*.55;
   ellipse(ctx,b.x,b.y,r+.55,r+.55,'#624257b3');
   ellipse(ctx,b.x,b.y,r,r,'#fffaf0');
@@ -442,6 +456,18 @@ function drawParts(dt){
   ctx.globalAlpha=1;
   S.parts=S.parts.filter(p=>p.life>0);
 }
+function fireworks(){
+  const cs=['#ff8aa5','#ffd166','#8fe3b0','#95d9ff','#d9ccff','#ffffff'];
+  for(let k=0;k<5;k++) setTimeout(()=>{const cx=30+Math.random()*120, cy=30+Math.random()*60;
+    for(let i=0;i<26;i++){const a=i/26*Math.PI*2,v=35+Math.random()*25;
+      S.parts.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.9+Math.random()*.4,c:cs[k%cs.length]});}},k*280);
+}
+function hitFx(big){
+  const g=$('game'), f=$('flashFx');
+  f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  g.classList.remove('punch'); void g.offsetWidth; g.classList.add('punch');
+  if(big){ const h=$('hrBanner'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); fireworks(); }
+}
 function spawn(x,y,n){
   const cs=['#ff8aa5','#ffda73','#b7f1dd','#95d9ff','#fff8e8'];
   for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=20+Math.random()*50;
@@ -465,25 +491,65 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 
-/* ================= 효과음 (파일 없이 소리를 직접 합성) ================= */
-const SFX={ac:null,on:true};
+/* ================= 효과음 =================
+   assets/sfx 폴더에 아래 이름의 mp3를 넣으면 실제 녹음 소리로 재생되고, 없으면 합성음으로 대신한다.
+   hit(타격), mitt(포수 미트), cheer(안타 환호), roar(홈런 함성), groan(아쉬운 탄성), crowd(관중 배경음) */
+const SFX={ac:null,on:true,buf:{},amb:null,ambGain:null};
+const SFX_FILES=['hit','mitt','cheer','roar','groan','crowd'];
+function audioCtx(){
+  if(!SFX.ac){
+    SFX.ac=new (window.AudioContext||window.webkitAudioContext)();
+    SFX_FILES.forEach(n=>fetch('assets/sfx/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject())
+      .then(d=>SFX.ac.decodeAudioData(d)).then(b=>{SFX.buf[n]=b;if(n==='crowd')startAmbience();}).catch(()=>{}));
+  }
+  if(SFX.ac.state==='suspended') SFX.ac.resume();
+  return SFX.ac;
+}
+function playBuf(n,vol=1,rate=1){
+  const ac=SFX.ac,b=SFX.buf[n]; if(!b) return false;
+  const src=ac.createBufferSource(),g=ac.createGain(); src.buffer=b; src.playbackRate.value=rate; g.gain.value=vol;
+  src.connect(g).connect(ac.destination); src.start(); return true;
+}
+// 합성 재료
+function noiseBuf(ac,d){const b=ac.createBuffer(1,Math.ceil(ac.sampleRate*d),ac.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;return b;}
+function synthCrack(ac,t,v=1){ // 나무 배트: 아주 짧은 충격음 + 나무 울림
+  const n=ac.createBufferSource(); n.buffer=noiseBuf(ac,.08);
+  const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1200;
+  const g=ac.createGain(); g.gain.setValueAtTime(1.2*v,t); g.gain.exponentialRampToValueAtTime(.001,t+.07);
+  n.connect(hp).connect(g).connect(ac.destination); n.start(t);
+  [[1700,.9],[2600,.5],[900,.6]].forEach(([f,q])=>{const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f*(.97+Math.random()*.06);
+    gg.gain.setValueAtTime(.35*q*v,t); gg.gain.exponentialRampToValueAtTime(.001,t+.09+q*.05); o.connect(gg).connect(ac.destination); o.start(t); o.stop(t+.2);});
+}
+function synthCrowd(ac,t,d,v){ // 여러 겹의 목소리 대역 잡음 + 들썩임
+  for(let k=0;k<4;k++){
+    const n=ac.createBufferSource(); n.buffer=noiseBuf(ac,d);
+    const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=500+k*450; bp.Q.value=.8;
+    const g=ac.createGain(); g.gain.setValueAtTime(.001,t); g.gain.linearRampToValueAtTime(v*(1-k*.18),t+d*.18); g.gain.setValueAtTime(v*(1-k*.18),t+d*.55); g.gain.exponentialRampToValueAtTime(.001,t+d);
+    const lfo=ac.createOscillator(),lg=ac.createGain(); lfo.frequency.value=5+k*2.3; lg.gain.value=v*.35; lfo.connect(lg).connect(g.gain); lfo.start(t); lfo.stop(t+d);
+    n.connect(bp).connect(g).connect(ac.destination); n.start(t);
+  }
+}
+function synthMitt(ac,t){const n=ac.createBufferSource();n.buffer=noiseBuf(ac,.06);const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const g=ac.createGain();g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);n.connect(lp).connect(g).connect(ac.destination);n.start(t);}
+function startAmbience(){
+  if(SFX.amb||!SFX.buf.crowd||!SFX.on) return;
+  const ac=SFX.ac,src=ac.createBufferSource(),g=ac.createGain(); src.buffer=SFX.buf.crowd; src.loop=true; g.gain.value=.22;
+  src.connect(g).connect(ac.destination); src.start(); SFX.amb=src; SFX.ambGain=g;
+}
 function sfx(type){
   if(!SFX.on) return;
   try{
-    if(!SFX.ac) SFX.ac=new (window.AudioContext||window.webkitAudioContext)();
-    const ac=SFX.ac, t=ac.currentTime;
-    if(ac.state==='suspended') ac.resume();
-    const tone=(f,d,wave='sine',v=.18,f2)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=wave;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);};
-    const noise=(d,v,freq,q=1)=>{const n=ac.createBufferSource(),buf=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),c=buf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;n.buffer=buf;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=q;const g=ac.createGain();g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(v,t+d*.3);g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f).connect(g).connect(ac.destination);n.start(t);};
+    const ac=audioCtx(), t=ac.currentTime;
+    startAmbience();
     ({
-      click:()=>tone(660,.08,'triangle',.12),
-      hit:()=>{noise(.12,.5,2500,2);tone(180,.12,'square',.12,80);},
-      hr:()=>{noise(.12,.6,2500,2);noise(1.6,.25,900,.6);tone(523,.9,'triangle',.12,1046);},
-      cheer:()=>noise(1.3,.22,900,.6),
-      strike:()=>tone(880,.18,'square',.08,440),
-      ball:()=>tone(300,.15,'sine',.12),
-      out:()=>tone(400,.35,'triangle',.14,160),
-      pop:()=>tone(990,.12,'triangle',.12,1320),
+      click:()=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=700;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.07);},
+      hit:()=>{ if(!playBuf('hit',1)) synthCrack(ac,t); },
+      hr:()=>{ if(!playBuf('hit',1,.95)) synthCrack(ac,t,1.3); setTimeout(()=>{ if(!playBuf('roar',1)) synthCrowd(ac,ac.currentTime,3.2,.32); },180); },
+      cheer:()=>{ if(!playBuf('cheer',.9)) synthCrowd(ac,t,1.8,.22); },
+      groan:()=>{ if(!playBuf('groan',.8)) synthCrowd(ac,t,1.1,.12); },
+      strike:()=>{ if(!playBuf('mitt',1)) synthMitt(ac,t); },
+      ball:()=>{ if(!playBuf('mitt',.6,1.1)) synthMitt(ac,t); },
+      out:()=>{ if(!playBuf('groan',.8)) synthCrowd(ac,t,1.1,.12); },
+      pop:()=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(1320,t+.1);g.gain.setValueAtTime(.1,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.15);},
     })[type]?.();
   }catch(e){}
 }
@@ -641,7 +707,7 @@ async function strike(label){
   G.s++; updateHud(); sfx('strike');
   cast(G.s>=3?'아~ 삼진! 다음 타석을 노려 봅시다.':`스트라이크! 카운트 ${G.b}-${G.s}`);
   await flash(label,'#ffb300',900);
-  if(G.s>=3){sfx('out');await flash('삼진 아웃!','#8a7ff0',1000);doOut();}
+  if(G.s>=3){sfx('groan');await flash('삼진 아웃!','#8a7ff0',1000);doOut();}
 }
 async function ball(){
   G.b++; updateHud(); sfx('ball'); cast(`볼! 카운트 ${G.b}-${G.s}`);
@@ -656,12 +722,12 @@ function fieldOut(sx,sy){
 // 타구 결과 처리 (type 0=아웃, 1~4=안타~홈런)
 async function doHit(type,tgt,prefix){
   if(type===0){
-    sfx('hit'); cast('높이 뜬 공… 아! 외야수가 잡아냅니다.');
+    sfx('hit'); hitFx(false); setTimeout(()=>sfx('groan'),700); cast('높이 뜬 공… 아! 외야수가 잡아냅니다.');
     const f=flash('뜬공 아웃! 아쉬워요','#8a7ff0',1300);
     await fieldOut(tgt.x,tgt.y); S.ball=null; await f; doOut(); return;
   }
   spawn(tgt.x,tgt.y,14); G.st.hits++; if(type===4)G.st.hr++;
-  sfx(type===4?'hr':'hit'); if(type>=2) setTimeout(()=>sfx('cheer'),250);
+  sfx(type===4?'hr':'hit'); hitFx(type===4); if(type<4) setTimeout(()=>sfx('cheer'),220);
   cast(({1:'깨끗한 안타! 1루까지 진루합니다.',2:'쭉쭉 뻗어 갑니다~ 2루타!',3:'펜스 앞까지! 3루타입니다!',4:'넘어갑니다~ 홈런!!! 관중석이 들썩입니다!'})[type]);
   if(type===4){const g=$('game');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');}
   const label=({1:'안타!',2:'2루타!',3:'3루타!!',4:'홈런!!!'})[type];
@@ -940,7 +1006,7 @@ $('btnStart').onclick=()=>{round=0;startRound();};
 $('btnGo').onclick=()=>runGame();
 $('btnHome').onclick=()=>{round=0;showOv('title');};
 $('mute').addEventListener('pointerdown',e=>e.stopPropagation());
-$('mute').onclick=()=>{SFX.on=!SFX.on;$('mute').textContent=SFX.on?'🔊':'🔇';if(SFX.on)sfx('click');};
+$('mute').onclick=()=>{SFX.on=!SFX.on;$('mute').textContent=SFX.on?'🔊':'🔇';if(SFX.ambGain)SFX.ambGain.gain.value=SFX.on?.22:0;if(SFX.on)sfx('click');};
 })();
 </script>
 </body>
