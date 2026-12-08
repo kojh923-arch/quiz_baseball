@@ -187,10 +187,10 @@ const ZONE_TIME = 3;    // 존 선택 제한시간(초)
 const INNINGS   = 3;    // 한 경기 이닝 수
 
 const ROUNDS = [
-  {name:'예선', team:'새싹초',   ace:'꼬마 에이스 콩이',     spd:[78,92],   tend:.75, runs:3},
-  {name:'8강',  team:'번개초',   ace:'속사포 라온',         spd:[88,104],  tend:.68, runs:4},
-  {name:'4강',  team:'불꽃초',   ace:'불꽃 하준',           spd:[98,116],  tend:.60, runs:5},
-  {name:'결승', team:'챔피언초', ace:'전설의 강속구 서준',   spd:[108,128], tend:.55, runs:7},
+  {name:'예선', team:'새싹초',   ace:'꼬마 에이스 콩이',     spd:[78,92],   tend:.75, runs:2},
+  {name:'8강',  team:'번개초',   ace:'속사포 라온',         spd:[88,104],  tend:.68, runs:3},
+  {name:'4강',  team:'불꽃초',   ace:'불꽃 하준',           spd:[98,116],  tend:.60, runs:3},
+  {name:'결승', team:'챔피언초', ace:'전설의 강속구 서준',   spd:[108,128], tend:.55, runs:4},
 ];
 const GAUGE_GAIN = 34;   // 퀴즈 정답 1번당 직접 치기 게이지 증가량 (100이 차면 다음 공은 직접 치기)
 const STRIKE_RATE = 0.8; // 존을 틀렸을 때 스트라이크가 될 확률 (나머지는 볼)
@@ -472,13 +472,12 @@ function applyHit(n){
   if(n>=4) runs++; else nb[n-1]=1;
   G.bases=nb; score(runs); return runs;
 }
-// 퀴즈 정답 후 타구: 아웃 30 / 1루타 30 / 2루타 15 / 3루타 15 / 홈런 10  (0=아웃)
-function rollHit(){
+function rollHit(){ // 아웃 50 / 1루타 30 / 2루타 10 / 3루타 5 / 홈런 5
   const r=Math.random()*100;
-  if(r<30) return 0;
-  if(r<60) return 1;
-  if(r<75) return 2;
-  if(r<90) return 3;
+  if(r<50) return 0;
+  if(r<80) return 1;
+  if(r<90) return 2;
+  if(r<95) return 3;
   return 4;
 }
 function doOut(){G.outs++;G.b=0;G.s=0;if(G.outs>=3)G.endInning=true;updateHud();}
