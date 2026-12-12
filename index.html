@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>퀴즈 야구왕</title>
+<title>퀴즈 야구왕 · 로드 투 메이저</title>
 <style>
 :root{--ink:#4a4560;--pink:#ff8aa5;--lav:#d9ccff;--mint:#c9f0dc;--sky:#cfe9ff;--lemon:#fff3b8;--card:#fffaf5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -136,16 +136,17 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
 .big{font-size:12cqw;margin:0 0 1cqw;line-height:1.2}
 .vs{font-size:4.2cqw;font-weight:800;margin:3cqw 0}
 </style>
+<link rel="stylesheet" href="career.css">
 </head>
 <body>
-<div id="game">
+<div id="game" class="offField">
   <canvas id="cv" aria-hidden="true"></canvas>
 
   <div id="hud">
     <div id="sb">
       <div class="inn"><b><span id="innTxt">1회</span><i id="half">▲</i></b><small id="roundTxt">예선</small></div>
       <div class="teams">
-        <div class="row me" id="rowMe"><i class="dot"></i><span class="tm">우리팀</span><span class="bat">⚾</span><span class="sc" id="myScore">0</span></div>
+        <div class="row me" id="rowMe"><i class="dot"></i><span class="tm" id="myTeam">우리팀</span><span class="bat">⚾</span><span class="sc" id="myScore">0</span></div>
         <div class="row opp" id="rowOpp"><i class="dot"></i><span class="tm" id="oppName">상대</span><span class="bat">⚾</span><span class="sc" id="oppScore">0</span></div>
       </div>
       <div id="cnt">
@@ -169,8 +170,8 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
   <button id="swingBtn">⚾ 스윙!</button>
 
   <div id="zone">
-    <div class="z" data-i="0">1</div><div class="z" data-i="1">2</div>
-    <div class="z" data-i="2">3</div><div class="z" data-i="3">4</div>
+    <button class="z" data-i="0" aria-label="1번 왼쪽 위">1</button><button class="z" data-i="1" aria-label="2번 오른쪽 위">2</button>
+    <button class="z" data-i="2" aria-label="3번 왼쪽 아래">3</button><button class="z" data-i="3" aria-label="4번 오른쪽 아래">4</button>
   </div>
   <div id="pickWrap"><div id="pickBar"></div></div>
   <div id="ctrl"><div id="ctrlLbl"><span id="ctrlTxt">가운데에서 딱! 눌러요</span></div><div id="ctrlTrack"><div id="ctrlNeedle"></div></div></div>
@@ -185,31 +186,122 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
     </div>
   </div>
 
-  <div class="ov show" id="title">
-    <div class="card">
-      <div class="big">⚾</div>
-      <h1>퀴즈 야구왕</h1>
-      <p>전국 초등 퀴즈 야구 리그에 도전하자!</p>
-      <div class="rules">
-        <p>① 투수가 던지면 공이 들어올 <b>존 1곳</b>을 3초 안에 골라요.</p>
-        <p>② 틀리면 <b>볼 또는 스트라이크</b>!</p>
-        <p>③ 맞히면 <b>퀴즈</b>가 나와요. 정답이면 공을 쳐요(잡히면 아웃!), 오답이면 스트라이크!</p>
-        <p>④ 정답을 3번 맞히면 ⚡ <b>직접 치기</b> 찬스! 공이 동그라미에 들어올 때 스윙 버튼을 눌러요.</p>
-        <p>⑤ 수비 때는 내가 투수! 던질 존을 고르고 제구 게이지 가운데에서 눌러요.</p>
-        <p>⑥ 2회부터 🌟 <b>대타 카드</b>를 한 번 쓸 수 있어요. 무조건 홈런! 주자가 많을 때 쓰면 대박!</p>
-        <p>⑦ 3이닝 동안 상대보다 많이 득점하면 승리!</p>
-      </div>
-      <button class="btn" id="btnStart">게임 시작</button>
+  <section class="ov show" id="title" aria-labelledby="gameTitle">
+    <div class="brand">
+      <h1 id="gameTitle">퀴즈 <strong>야구왕</strong></h1>
+      <div class="ribbon"><span>로드 투 메이저</span></div>
     </div>
-  </div>
+    <div class="hero">
+      <canvas id="portrait" class="portrait" width="262" height="480" aria-hidden="true"></canvas>
+      <div class="nameplate">
+        <div class="jerseyNumber">NO. <b>7</b></div>
+        <h2 id="stageName"></h2>
+        <div id="gamesPlayed"></div>
+        <button id="btnLocker">
+          <svg viewBox="0 0 36 32" aria-hidden="true"><path d="M12 2c1 6 11 6 12 0l10 5-4 9-4-2v16H10V14l-4 2-4-9z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/><path d="M14 12h8l-5 11" fill="none" stroke="white" stroke-width="3"/></svg>
+          유니폼 <span aria-hidden="true">›</span>
+        </button>
+      </div>
+    </div>
+    <div id="clubhouse">
+      <div class="skills">
+        <div class="batSkill">
+          <div>타격 경험치 <strong id="xpValue"></strong></div>
+          <div id="xpTrack" aria-hidden="true"><div id="xpBar"></div></div>
+        </div>
+        <div class="eyeSkill">
+          <div>선구안 <strong id="eyeValue"></strong></div>
+          <small id="eyeEffect"></small>
+        </div>
+      </div>
+      <div class="goal">
+        <strong id="goalTitle"></strong>
+        <span id="goalText"></span>
+      </div>
+      <button class="btn action" id="btnStart">첫 경기 시작</button>
+      <div class="homeOptions">
+        <button id="btnHelp">경기 방법</button>
+        <button id="btnLeague" hidden>리그 경기</button>
+        <button id="btnReview">오답 다시 풀기 <b id="reviewCount">0</b></button>
+      </div>
+    </div>
+    <small class="saveStatus"></small>
+  </section>
+
+  <section class="ov" id="help" aria-labelledby="helpTitle">
+    <div class="card">
+      <h2 id="helpTitle">경기 방법</h2>
+      <div class="rules">
+        <p>① <b>공격</b>할 때는 네 칸 중 공이 들어올 곳 하나를 <b id="pickSeconds">3초</b> 안에 골라요.</p>
+        <p>② <b>칸을 맞히면 퀴즈!</b> 정답이면 공을 쳐요. 수비가 잡으면 아웃이에요. 오답은 스트라이크예요.</p>
+        <p>③ 다른 칸을 고르면 볼이나 스트라이크예요. 볼 4개면 1루로, 스트라이크 3개면 아웃!</p>
+        <p>④ 퀴즈 정답 3개를 모으면 <b>직접 치기!</b> 공이 동그라미에 들어올 때 스윙해요.</p>
+        <p>⑤ <b>수비</b>할 때는 던질 칸을 골라요. 바늘이 가운데 올 때 던지기를 눌러요.</p>
+        <p>⑥ 2회부터 <b>대타 카드</b>로 한 번은 무조건 홈런! 3회까지 점수가 같으면 연장전이에요.</p>
+      </div>
+      <p id="growthHelp"></p>
+      <p id="eyeHelp"></p>
+      <button class="btn" id="btnHelpBack">알겠어요!</button>
+    </div>
+  </section>
+
+  <section class="ov" id="locker" aria-labelledby="lockerTitle">
+    <div class="card">
+      <h2 id="lockerTitle">내 유니폼</h2>
+      <p id="kitHint"></p>
+      <div class="kits">
+        <button data-kit="student" aria-pressed="true">
+          <canvas class="portrait" width="262" height="480" aria-hidden="true"></canvas>
+          학생 유니폼 <span></span>
+        </button>
+        <button data-kit="college" aria-pressed="false">
+          <canvas class="portrait" width="262" height="480" aria-hidden="true"></canvas>
+          하늘대 유니폼 <span></span>
+        </button>
+      </div>
+      <p id="kitStatus" role="status"></p>
+      <div id="careerPath"></div>
+      <p class="future">국내 프로 계약과 연봉, 꾸미기, 메이저리그는 다음 이야기에서 만나요.</p>
+      <button class="btn" id="btnWearNext" hidden>다음 경기 시작</button>
+      <button class="btn sub" id="btnLockerBack">내 선수로 돌아가기</button>
+      <small class="saveStatus"></small>
+    </div>
+  </section>
+
+  <section class="ov" id="review" aria-labelledby="reviewTitle">
+    <div class="card">
+      <div class="qhead">
+        <strong id="reviewTitle">오답 다시 풀기</strong>
+        <button class="back" id="btnExitReview">나가기</button>
+      </div>
+      <p id="reviewInfo"></p>
+      <h2 id="reviewQuestion"></h2>
+      <div id="reviewOpts"></div>
+      <p id="reviewFeedback" role="status"></p>
+      <button class="btn" id="btnReviewNext" hidden></button>
+      <small class="saveStatus"></small>
+    </div>
+  </section>
 
   <div class="ov" id="intro">
     <div class="card">
+      <div class="miniPlayer" id="inPlayer"></div>
       <h2 id="inRound">예선</h2>
       <div class="vs" id="inVs"></div>
       <p id="inAce"></p>
-      <p id="inHint">직구는 위쪽, 커브는 아래쪽, 슬라이더는 오른쪽으로 잘 들어와요!</p>
+      <p id="inGoal"></p>
+      <div class="pitchGuide">
+        <b id="pitchRule"></b>
+        <div class="hints">
+          <div><i class="gridHint fast"></i>직구 · 위</div>
+          <div><i class="gridHint curve"></i>커브 · 아래</div>
+          <div><i class="gridHint slide"></i>슬라이더 · 오른쪽</div>
+        </div>
+        <span>공이 자주 오는 곳이에요. 다른 칸에도 올 수 있어요!</span>
+      </div>
       <button class="btn" id="btnGo">플레이볼!</button>
+      <button class="btn sub" id="btnIntroBack">내 선수로 돌아가기</button>
+      <button class="back" id="btnAbandon" hidden>진행 중인 경기 그만두기</button>
     </div>
   </div>
 
@@ -220,13 +312,21 @@ button{font-family:inherit;color:inherit;border:0;cursor:pointer;touch-action:ma
       <div id="rsStars"></div>
       <p id="rsScore"></p>
       <div class="stats" id="rsStats"></div>
+      <div id="rewards">
+        <strong id="earnedXP"></strong>
+        <p id="earnedDetails"></p>
+        <p id="rsEye"></p>
+      </div>
       <p id="rsText"></p>
-      <button class="btn" id="btnNext">다음 라운드</button>
-      <button class="btn sub" id="btnHome">처음으로</button>
+      <button class="btn reviewAction" id="btnRetry" hidden></button>
+      <button class="btn action" id="btnNext">다음 라운드</button>
+      <button class="btn sub" id="btnHome">내 선수로 돌아가기</button>
+      <small class="saveStatus"></small>
     </div>
   </div>
 </div>
 
+<script src="career.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -241,6 +341,11 @@ const ROUNDS = [
   {name:'4강',  team:'불꽃초',   ace:'불꽃 하준',           spd:[98,116],  tend:.60, runs:3},
   {name:'결승', team:'챔피언초', ace:'전설의 강속구 서준',   spd:[108,128], tend:.55, runs:4},
 ];
+const COLLEGE_ROUNDS = ROUNDS.map((round,i)=>({
+  ...round, team:['바다대','번개대','불꽃대','별빛대'][i]||round.team,
+  ace:i===0?'변화구의 달인 민준':round.ace
+}));
+const TRYOUT = {name:'선발전', team:'하늘대', ace:'하늘대 에이스 별이', spd:[88,104], tend:.8};
 const GAUGE_GAIN = 34;   // 퀴즈 정답 1번당 직접 치기 게이지 증가량 (100이 차면 다음 공은 직접 치기)
 const STRIKE_RATE = 0.8; // 존을 틀렸을 때 스트라이크가 될 확률 (나머지는 볼)
 
@@ -352,6 +457,47 @@ const sprites=Object.fromEntries(
   })
 );
 
+// 각 타격 자세에서 헬멧·옷·신발이 차지하는 영역. 원본의 명암과 얼굴, 배트는 그대로 둔다.
+// 픽셀을 읽지 않고 합성하므로 서버 없이 index.html을 직접 열어도 작동한다.
+const kitAreas={
+  'batter-ready': 'M34 25H160L178 65L190 97L211 109L211 120L190 129L189 114L141 112C161 139 142 170 115 164C95 155 75 137 56 156Z '+
+    'M44 188L77 184Q99 169 132 175Q154 168 175 185L186 183Q206 191 202 199L200 227L189 247L163 245L200 312L249 370L263 444V480H0V321L49 265Z '+
+    'M185 183L200 168L201 160L209 156L211 160L225 152L226 145L248 151L245 200L230 204Q232 197 222 190Q212 184 203 196Z',
+  'batter-load': 'M97 0H282V101L258 103L258 87Q236 91 203 87C226 111 210 147 180 143C159 139 141 118 112 137L102 113Z '+
+    'M80 161L84 146L84 124L89 120L97 127L104 118L109 132L104 136L116 141L123 150L133 160L165 156Q181 151 200 156L260 149L243 248L310 315L360 420V480H0V318L107 232L91 214Q79 191 99 170L104 169Q99 155 80 161Z',
+  'batter-contact': 'M25 0H245V95L205 100L204 81Q176 84 150 80C174 110 148 150 112 133Q74 110 48 125Z '+
+    'M46 154L68 144L94 151Q109 153 136 151L137 144L170 153L188 132L196 142Q199 157 195 170Q216 177 210 213L199 235L242 291L293 335L398 430V480H0V353L88 279Z '+
+    'M247 155Q260 157 249 184C260 184 268 198 250 216L311 221L320 190L307 157Z',
+  'batter-swing': 'M0 0H212V78L184 81L180 67Q154 77 126 76C153 97 142 141 112 138C86 136 62 114 37 137L0 131Z '+
+    'M50 171L79 157L94 155L96 157L126 145L129 141L145 146L166 138L175 122L189 123Q197 128 197 142Q222 141 217 178L210 222L255 297L335 387L399 440V480H0V377L106 260Z '+
+    'M230 113Q239 121 236 139C253 132 266 150 251 162L276 163L307 137L290 106Z'
+};
+const kitCache = new Map();
+function batterSprite(pose,kit){
+  const source=sprites[pose];
+  if(!source.naturalWidth || kit==='student') return source;
+  const key=kit+pose;
+  if(!kitCache.has(key)){
+    const layer=document.createElement('canvas');
+    layer.width=source.naturalWidth; layer.height=source.naturalHeight;
+    const g=layer.getContext('2d');
+    g.drawImage(source,0,0);
+    g.globalCompositeOperation='hue';
+    g.fillStyle=Career.kits[kit].color;
+    g.fill(new Path2D(kitAreas[pose]));
+    g.globalCompositeOperation='destination-in';
+    g.drawImage(source,0,0);
+    kitCache.set(key,layer);
+  }
+  return kitCache.get(key);
+}
+function paintPortrait(canvas,kit){
+  const image=batterSprite('batter-ready',kit);
+  const g=canvas.getContext('2d');
+  g.clearRect(0,0,canvas.width,canvas.height);
+  if(image.width) g.drawImage(image,0,0,canvas.width,canvas.height);
+}
+
 function ellipse(g,x,y,rx,ry,color){
   g.beginPath(); g.ellipse(x,y,rx,ry,0,0,Math.PI*2);
   g.fillStyle=color; g.fill();
@@ -371,8 +517,8 @@ new ResizeObserver(resizeScene).observe(cv);
 resizeScene();
 
 function drawSprite(image,x,y,h,angle=0){
-  if(!image.naturalWidth) return;
-  const w=h*image.naturalWidth/image.naturalHeight;
+  if(!image.width) return;
+  const w=h*image.width/image.height;
   ctx.save();
   ctx.translate(x,y);
   ctx.rotate(angle);
@@ -419,7 +565,8 @@ function drawBatter(now){
   const [pose,x,height,angle]=batterPose(now);
   ctx.filter=S.pinch?'drop-shadow(0 0 2.5px #ffd34d) brightness(1.08)':(S.defense?'hue-rotate(165deg) saturate(1.1)':'none');
   ellipse(ctx,38,268,23,4.5,'#51301665');
-  drawSprite(sprites[pose].naturalWidth?sprites[pose]:sprites['batter-ready'],x,268,height,angle);
+  const frame=sprites[pose].naturalWidth?pose:'batter-ready';
+  drawSprite(batterSprite(frame,S.defense?'student':player.kit),x,268,height,angle);
   ctx.filter='none';
 }
 
@@ -443,7 +590,7 @@ function drawBall(){
   }
 }
 
-let lastT=performance.now();
+let sceneFrame, lastT=performance.now();
 function drawParts(dt){
   for(const p of S.parts){
     p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=60*dt; p.life-=dt;
@@ -487,9 +634,8 @@ function loop(now){
     }
   }
   drawBall(); drawParts(dt);
-  requestAnimationFrame(loop);
+  sceneFrame=requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
 
 /* ================= 효과음 =================
    assets/sfx 폴더에 아래 이름의 mp3를 넣으면 실제 녹음 소리로 재생되고, 없으면 합성음으로 대신한다.
@@ -556,12 +702,13 @@ function sfx(type){
 function cast(t){const b=$('castTxt');b.textContent=t;b.classList.remove('new');void b.offsetWidth;b.classList.add('new');$('cast').classList.add('show');}
 
 /* ================= 게임 상태 ================= */
-let G=null, round=0, deck=[];
-function genRuns(base){const total=Math.max(0,base+rand(5)-2);const a=new Array(INNINGS).fill(0);for(let i=0;i<total;i++)a[rand(INNINGS)]++;return a;}
-function newGame(r){
-  G={round:r,inning:1,outs:0,b:0,s:0,bases:[0,0,0],me:0,opp:0,gauge:0,half:'top',pinchUsed:false,
-     st:{hits:0,hr:0,qOk:0,qAll:0,k:0},
-     oppRuns:genRuns(ROUNDS[r].runs),endInning:false,over:false};
+let G=null;
+function myTeam(){return player.stage==='college'?'하늘대':'우리팀';}
+function leagueRound(i){return player.stage==='college'?COLLEGE_ROUNDS[i]:ROUNDS[i];}
+function opponent(){return G.tryout?TRYOUT:leagueRound(G.round);}
+function newGame(tryout){
+  G={round:player.round,tryout,inning:1,outs:0,b:0,s:0,bases:[0,0,0],me:0,opp:0,gauge:0,half:'top',pinchUsed:false,
+     st:{hits:0,hr:0,qOk:0,qAll:0,k:0},missed:[],endInning:false,over:false};
 }
 function innLabel(){return G.inning>INNINGS?`연장 ${G.inning-INNINGS}회`:`${G.inning}회`;}
 
@@ -571,7 +718,8 @@ function buildLights(){
 buildLights();
 function setLights(id,n){[...$(id).querySelectorAll('i')].forEach((el,i)=>el.classList.toggle('on',i<n));}
 function updateHud(){
-  const rd=ROUNDS[G.round];
+  const rd=opponent();
+  $('myTeam').textContent=myTeam();
   $('myScore').textContent=G.me; $('oppScore').textContent=G.opp;
   $('oppName').textContent=rd.team; $('innTxt').textContent=innLabel(); $('roundTxt').textContent=rd.name;
   const top=G.half==='top'; $('half').textContent=top?'▲':'▼';
@@ -582,6 +730,10 @@ function updateHud(){
   $('gFill').style.width=G.gauge+'%';
   $('gauge').classList.toggle('full',G.gauge>=100);
   $('gaugeTxt').textContent=G.gauge>=100?'⚡ 다음 공은 직접 치기!':'⚡ 직접 치기';
+  if(G.tryout){
+    $('gaugeTxt').textContent=`선발전 정답 ${G.st.qOk} / ${rules.tryoutGoal}`;
+    $('gFill').style.width=(G.st.qOk/rules.tryoutGoal*100)+'%';
+  }
 }
 function setTip(t){$('tipTxt').textContent=t;$('tip').style.opacity=t?1:0;}
 function flash(text,color,ms=900){
@@ -589,8 +741,19 @@ function flash(text,color,ms=900){
   m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity=1;
   return sleep(ms).then(()=>{m.style.opacity=0;});
 }
-function showOv(id){document.querySelectorAll('.ov').forEach(o=>o.classList.toggle('show',o.id===id));}
-function hideOv(){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));}
+function showOv(id){
+  cancelAnimationFrame(sceneFrame);
+  $('game').classList.add('offField');
+  document.querySelectorAll('.ov').forEach(o=>o.classList.toggle('show',o.id===id));
+  $(id).querySelector('.card')?.scrollTo(0,0);
+  showSaveStatus();
+}
+function hideOv(){
+  $('game').classList.remove('offField');
+  lastT=performance.now();
+  sceneFrame=requestAnimationFrame(loop);
+  document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));
+}
 
 /* 주자/득점 */
 function score(n){if(n>0){G.me+=n;spawn(150,40,16);}}
@@ -641,40 +804,50 @@ function hitFlight(type,sx,sy){
 }
 
 const zoneEl=$('zone'), zoneBtns=[...zoneEl.querySelectorAll('.z')];
-function resetZone(){zoneEl.className='';zoneEl.classList.remove('show','on');zoneBtns.forEach(b=>{b.className='z';b.onclick=null;});$('pickWrap').classList.remove('show');}
+function resetZone(){
+  zoneEl.className='';
+  zoneBtns.forEach(b=>{b.className='z';b.onclick=null;b.disabled=true;});
+  $('pickWrap').classList.remove('show');
+}
 function pickPhase(){
   return new Promise(res=>{
     let done=false, t0=performance.now(), last=t0;
+    const seconds=G.half==='top'?pickSeconds():ZONE_TIME;
     zoneEl.classList.add('show','on'); $('pickWrap').classList.add('show');
     const bar=$('pickBar'); bar.style.width='100%';
     const iv=setInterval(()=>{
       const n=performance.now(); if(document.hidden) t0+=n-last; last=n; // 화면이 가려진 동안은 시간 정지
       const el=(n-t0)/1000;
-      bar.style.width=Math.max(0,100-el/ZONE_TIME*100)+'%';
-      if(el>=ZONE_TIME) finish(-1);
+      bar.style.width=Math.max(0,100-el/seconds*100)+'%';
+      if(el>=seconds) finish(-1);
     },30);
     function finish(i){
       if(done) return; done=true; clearInterval(iv);
       zoneEl.classList.remove('on'); $('pickWrap').classList.remove('show');
+      zoneBtns.forEach(b=>{b.disabled=true;});
       const pb=$('pinchBtn'); pb.classList.remove('show'); pb.onclick=null;
       if(typeof i==='number'&&i>=0) sfx('click');
       res(i);
     }
-    zoneBtns.forEach((b,i)=>{b.onclick=()=>finish(i);});
+    zoneBtns.forEach((b,i)=>{b.disabled=false;b.onclick=()=>finish(i);});
     if(pinchReady()){const pb=$('pinchBtn');pb.classList.add('show');pb.onclick=()=>finish('P');}
   });
 }
 
 // 잘못 입력된 문제(보기 4개 아님, 정답 번호 오류, 보기 중복)는 자동으로 제외
 const VALID_Q = QUESTIONS.filter(q=>q&&q.q&&Array.isArray(q.o)&&q.o.length===4&&new Set(q.o).size===4&&Number.isInteger(q.a)&&q.a>=0&&q.a<4);
+const career=Career.create(VALID_Q,ROUNDS.length);
+const {player}=career, {rules}=Career;
+const pickSeconds=()=>Number((ZONE_TIME+career.eyeBonus()).toFixed(1));
+const optionsFor=q=>shuffle(q.o.map((t,i)=>({t,ok:i===q.a})));
 function nextQuestion(){
-  if(!deck.length) deck=shuffle(VALID_Q.map((_,i)=>i));
-  return VALID_Q[deck.pop()];
+  if(!player.deck.length) player.deck=shuffle(VALID_Q.map(Career.questionId));
+  return career.question(player.deck.pop());
 }
 function runQuiz(){
   return new Promise(res=>{
     const q=nextQuestion();
-    const opts=shuffle(q.o.map((t,i)=>({t,ok:i===q.a})));
+    const opts=optionsFor(q);
     $('qText').textContent=q.q;
     $('qSub').textContent=`🧠 ${q.s||'퀴즈'} 퀴즈!`;
     $('qText').style.fontSize=q.q.length>28?'4.4cqw':'';
@@ -695,7 +868,16 @@ function runQuiz(){
       if(done) return; done=true; clearInterval(iv);
       btns.forEach((b,i)=>{b.disabled=true;if(opts[i].ok)b.classList.add('right');});
       if(btn&&!ok) btn.classList.add('wrong');
-      G.st.qAll++; if(ok){G.st.qOk++;sfx('pop');} else sfx('ball');
+      G.st.qAll++;
+      if(ok){
+        G.st.qOk++; sfx('pop');
+        $('qSub').textContent=`정답! 타격 경험치 +${rules.answerXP}`;
+      } else {
+        const id=Career.questionId(q);
+        if(!G.missed.includes(id)) G.missed.push(id);
+        $('qSub').textContent=btn?'경기 후 다시 풀어 봐요!':'시간 끝! 경기 후 다시 풀어 봐요.';
+        sfx('ball');
+      }
       setTimeout(()=>{$('quiz').classList.remove('show');res(ok);},ok?700:1400);
     }
     $('qBar').style.width='100%'; $('qTime').textContent=QUIZ_TIME;
@@ -812,13 +994,15 @@ async function pinchHit(pt){
 }
 async function playPitch(){
   const chance=G.gauge>=100;
-  const rd=ROUNDS[G.round], pt=PITCHES[rand(PITCHES.length)];
+  const rd=opponent(), pt=PITCHES[rand(PITCHES.length)];
   const spd=Math.round(lerp(rd.spd[0],rd.spd[1],Math.random())+pt.dv);
-  const pi=$('pitchInfo'); pi.textContent=`${pt.n} ${spd}km/h`; pi.classList.add('show');
+  const pi=$('pitchInfo');
+  pi.textContent=`${pt.n} ${spd}km/h`+(!chance&&player.eye?` · 칸 선택 ${pickSeconds()}초`:'');
+  pi.classList.add('show');
   S.ball=null; resetZone();
   setTip('투수가 와인드업!');
   if(G.bases[1]||G.bases[2]) cast(pinchReady()?'득점권 찬스! 지금이 대타 카드 쓸 때일지도?':'득점권 찬스! 한 방이면 점수가 납니다!');
-  else if(G.b===0&&G.s===0) cast(`${ROUNDS[G.round].ace}, 와인드업!`);
+  else if(G.b===0&&G.s===0) cast(`${rd.ace}, 와인드업!`);
   await tween(800,t=>{S.pitcher=t*0.5;});
   if(chance){ await chancePitch(pt); await endPitch(); return; }
   const real=chooseZone(pt,rd.tend);
@@ -895,7 +1079,7 @@ function oppHit(n){let runs=0;const nb=[0,0,0];
   for(let i=2;i>=0;i--){if(G.bases[i]){const d=i+1+n;if(d>=4)runs++;else nb[d-1]=1;}}
   if(n>=4)runs++;else nb[n-1]=1; G.bases=nb; oppScore(runs); return runs;}
 async function defensePitch(){
-  const rd=ROUNDS[G.round];
+  const rd=opponent();
   S.ball=null; resetZone();
   setTip('어디로 던질까? 존을 골라요!');
   let z=await pickPhase(); if(z<0) z=rand(4);
@@ -935,17 +1119,25 @@ async function defensePitch(){
   S.swing=null;S.pitcher=0;S.ball=null;
 }
 async function endInning(){
-  G.endInning=false;
-  const rd=ROUNDS[G.round];
-  await flash('3아웃! 공수 교대','#8a7ff0',1000);
-  G.outs=0;G.b=0;G.s=0;G.bases=[0,0,0];
-  if(G.inning>=INNINGS&&G.opp>G.me){ G.over=true; cast(`${rd.team}가 앞선 채 경기가 끝납니다.`); await flash('경기 종료','#8a7ff0',1100); return; } // 마지막 회 말은 상대가 이기고 있으면 하지 않는다
-  G.half='bot'; S.defense=true; updateHud();
-  cast(`${innLabel()}말, 이제 우리가 수비! 제구 게이지 가운데를 노리세요.`);
-  await flash('수비 시작! 내가 투수','#6f8cff',1000);
+  const rd=opponent();
+  if(G.half==='top'){
+    G.endInning=false;
+    await flash('3아웃! 공수 교대','#8a7ff0',1000);
+    G.outs=0;G.b=0;G.s=0;G.bases=[0,0,0];
+    if(G.inning>=INNINGS&&G.opp>G.me){
+      G.over=true; cast(`${rd.team}가 앞선 채 경기가 끝납니다.`);
+      await flash('경기 종료','#8a7ff0',1100); return;
+    }
+    G.half='bot'; S.defense=true; updateHud();
+    cast(`${innLabel()}말, 이제 우리가 수비! 제구 게이지 가운데를 노리세요.`);
+    await flash('수비 시작! 내가 투수','#6f8cff',1000);
+  }
   $('pitchInfo').textContent=`${rd.team} 공격`; $('pitchInfo').classList.add('show');
-  const walkoff=()=>G.inning>=INNINGS&&G.opp>G.me; // 마지막 회 말 역전되면 바로 끝(끝내기)
-  while(!G.endInning&&!walkoff()) await defensePitch();
+  const walkoff=()=>G.inning>=INNINGS&&G.opp>G.me;
+  while(!G.endInning&&!walkoff()){
+    career.save(G);
+    await defensePitch();
+  }
   S.defense=false;
   if(walkoff()){ $('pitchInfo').classList.remove('show'); G.half='top'; updateHud(); cast(`${rd.team}의 끝내기! 아쉽게 경기가 끝납니다.`); await flash('끝내기 패배…','#8a7ff0',1300); G.over=true; return; }
   G.endInning=false; $('pitchInfo').classList.remove('show');
@@ -957,54 +1149,215 @@ async function endInning(){
   await flash(`${innLabel()} 시작!`,'#6f8cff',800);
 }
 
-/* ================= 라운드 진행 ================= */
-function startRound(){
-  newGame(round); updateHud(); S.parts=[];
-  const rd=ROUNDS[round];
-  $('inRound').textContent=`${round+1}라운드 · ${rd.name}`;
-  $('inVs').textContent=`우리팀  VS  ${rd.team}`;
-  $('inAce').textContent=`상대 에이스: ${rd.ace}`;
+/* ================= 선수 화면 ================= */
+function showSaveStatus(){
+  document.querySelectorAll('.saveStatus').forEach(el=>{
+    el.classList.toggle('warn',!career.saved);
+    el.textContent=career.saved?'이 브라우저에 자동 저장돼요.':'저장할 수 없어요. 창을 닫으면 기록이 사라질 수 있어요.';
+  });
+}
+function displayKit(){
+  $('game').style.setProperty('--kit',Career.kits[player.kit].color);
+  paintPortrait($('portrait'),player.kit);
+  document.querySelectorAll('[data-kit]').forEach(b=>{
+    const kit=b.dataset.kit, wearing=kit===player.kit;
+    const locked=kit==='college' && player.stage!=='college';
+    b.disabled=wearing || locked;
+    b.setAttribute('aria-pressed',String(wearing));
+    b.querySelector('span').textContent=wearing?'입는 중':locked?'선발전 합격 후':'입기';
+    paintPortrait(b.querySelector('canvas'),kit);
+  });
+  $('kitStatus').textContent=`${Career.kits[player.kit].name}을 입고 경기에 나가요.`;
+}
+function openLocker(afterTryout=false){
+  displayKit();
+  $('kitHint').textContent=player.stage==='student'?'대학 선발전에 합격하면 파란 유니폼을 받아요.':'입고 싶은 유니폼을 골라요.';
+  $('btnWearNext').hidden=!afterTryout;
+  const path=$('careerPath');
+  path.replaceChildren();
+  for(const [id,stage] of Object.entries(Career.stages)){
+    const label=document.createElement(id===player.stage?'strong':'span');
+    label.textContent=stage.name;
+    if(path.childElementCount) path.append(' › ');
+    path.append(label);
+  }
+  showOv('locker');
+}
+function home(){
+  displayKit();
+  const saved=career.game, ready=career.eligible(), college=player.stage==='college';
+  const remaining=Math.max(0,rules.qualifyingXP-player.xp);
+  $('stageName').textContent=Career.stages[player.stage].name;
+  $('gamesPlayed').textContent=`리그 ${player.games}경기 완료`;
+  $('xpValue').textContent=remaining?`${player.xp} / ${rules.qualifyingXP}`:`${player.xp}점`;
+  $('xpBar').style.width=Math.min(100,player.xp/rules.qualifyingXP*100)+'%';
+  $('eyeValue').textContent=player.eye;
+  $('eyeEffect').textContent=`칸 선택 ${pickSeconds()}초`;
+  $('reviewCount').textContent=player.pending.length;
+  $('btnReview').disabled=!player.pending.length;
+  $('btnLeague').hidden=!ready || !!saved;
+  $('btnStart').onclick=()=>startRound(ready);
+  if(saved){
+    $('goalTitle').textContent=`${saved.tryout?'대학 선발전':ROUNDS[saved.round].name} · ${saved.inning}회${saved.half==='top'?'초 공격':'말 수비'}`;
+    $('goalText').textContent=`${saved.outs}아웃 · 퀴즈 정답 ${saved.st.qOk}개 · 다음 공부터 시작해요.`;
+    $('btnStart').textContent='경기 이어하기';
+  } else if(ready){
+    $('goalTitle').textContent='대학 선발전이 열렸어요!';
+    $('goalText').textContent=`3아웃 전에 퀴즈 ${rules.tryoutGoal}개를 맞히면 합격!`;
+    $('btnStart').textContent='대학 선발전 도전';
+  } else if(college){
+    $('goalTitle').textContent=`대학 리그 · ${leagueRound(player.round).name}`;
+    $('goalText').textContent=`${Career.kits[player.kit].name}을 입고 ${leagueRound(player.round).team}와 겨뤄요!`;
+    $('btnStart').textContent='다음 경기 시작';
+  } else {
+    $('goalTitle').textContent=player.games?`대학 선발전까지 ${remaining}점 남았어요!`:`타격 경험치 ${rules.qualifyingXP}점을 모아 대학 선발전으로!`;
+    $('goalText').textContent=`리그 경기 완료 +${rules.gameXP}점 · 퀴즈 정답마다 +${rules.answerXP}점`;
+    $('btnStart').textContent=player.games?'리그 경기 시작':'첫 경기 시작';
+  }
+  showOv('title');
+}
+function help(){
+  $('pickSeconds').textContent=pickSeconds()+'초';
+  $('growthHelp').textContent=`리그 경기를 끝내면 +${rules.gameXP}점, 퀴즈를 맞히면 +${rules.answerXP}점! 한 경기 이상 마치고 ${rules.qualifyingXP}점을 모으면 대학 선발전에 도전해요.`;
+  $('eyeHelp').textContent=`틀린 문제를 다시 풀어 맞히면 선구안 +1! 공격할 때 칸을 고를 시간이 ${rules.eyeSeconds}초씩 늘어요. (최대 ${ZONE_TIME+rules.maxEyeBonus}초)`;
+  showOv('help');
+}
+
+/* ================= 오답 다시 풀기 ================= */
+function review(returnTo){
+  if(!player.pending.length){returnTo();return;}
+  const id=player.pending[0], q=career.question(id), opts=optionsFor(q);
+  $('reviewInfo').textContent=`${q.s||'퀴즈'} · 남은 문제 ${player.pending.length}개 · 시간 제한 없음`;
+  $('reviewQuestion').textContent=q.q;
+  const box=$('reviewOpts'), note=$('reviewFeedback'), next=$('btnReviewNext');
+  box.replaceChildren();
+  next.hidden=true; note.className='';
+  note.textContent='천천히 풀어 봐요. 맞히면 선구안이 1 올라요!';
+  $('btnExitReview').onclick=returnTo;
+  const buttons=opts.map(option=>{
+    const b=document.createElement('button');
+    b.className='opt'; b.textContent=option.t;
+    b.onclick=()=>{
+      buttons.forEach((button,i)=>{
+        button.disabled=true;
+        if(opts[i].ok) button.classList.add('right');
+      });
+      if(career.review(id,option.t)){
+        sfx('pop');
+        note.className='good';
+        note.textContent=`정답! 선구안 +1 · 이제 ${pickSeconds()}초 동안 칸을 고를 수 있어요.`;
+        next.textContent=player.pending.length?'다음 오답 풀기':'다 풀었어요!';
+        next.onclick=()=>review(returnTo);
+      } else {
+        b.classList.add('wrong');
+        note.className='again';
+        note.textContent=`정답은 ‘${q.o[q.a]}’예요. 다시 해 봐요!`;
+        next.textContent='한 번 더 풀기';
+        next.onclick=()=>review(returnTo);
+      }
+      next.hidden=false;
+      showSaveStatus();
+    };
+    box.appendChild(b);
+    return b;
+  });
+  showOv('review');
+}
+
+/* ================= 리그와 대학 선발전 ================= */
+function startRound(tryout=false){
+  const resume=!!career.game;
+  if(resume) G=career.game;
+  else newGame(tryout&&career.eligible());
+  const rd=opponent();
+  $('inPlayer').textContent=`7번 ${Career.stages[player.stage].name} · ${Career.kits[player.kit].name}`;
+  const league=player.stage==='college'?'대학 리그':`${G.round+1}라운드`;
+  $('inRound').textContent=G.tryout?'대학 선발전':`${league} · ${rd.name}`;
+  $('inVs').textContent=resume?`${innLabel()}${G.half==='top'?'초':'말'} · ${myTeam()} ${G.me} : ${G.opp} ${rd.team}`:`${myTeam()} VS ${rd.team}`;
+  $('inAce').textContent=`상대 투수는 ${rd.ace}!`;
+  $('inGoal').textContent=G.tryout?
+    `공격만 해요. 3아웃 전에 퀴즈 ${rules.tryoutGoal}개를 맞히면 합격! 공이 잡혀도 정답으로 쳐요.`:
+    `${INNINGS}회 동안 더 많이 득점하면 승리! 져도 경험치를 얻어요.`;
+  $('pitchRule').textContent=G.half==='bot'?'수비는 칸을 고른 뒤 가운데에서 던져요!':
+    `${pickSeconds()}초 안에 네 칸 중 하나를 골라요. 공이 들어올 칸을 맞히면 퀴즈가 나와요!`;
+  $('btnGo').textContent=resume?'이어서 플레이!':'플레이볼!';
+  $('btnAbandon').hidden=!resume;
   setTip(''); showOv('intro');
 }
 async function runGame(){
-  hideOv(); S.ball=null;S.swing=null;S.pitcher=0;S.defense=false;S.pinch=false;resetZone();updateHud();
+  if(!$('intro').classList.contains('show')) return;
+  const resume=!!career.game;
+  hideOv(); S.ball=null;S.swing=null;S.pitcher=0;S.defense=G.half==='bot';S.pinch=false;S.parts=[];
+  resetZone(); updateHud();
   $('mode').classList.add('show'); sfx('cheer');
-  cast(`${ROUNDS[G.round].name} 경기, 우리팀 대 ${ROUNDS[G.round].team}! 플레이볼!`);
-  await flash('플레이볼!','#6f8cff',900);
+  cast(resume?`${innLabel()}${S.defense?'말 수비':'초 공격'}, 경기를 이어갑니다!`:
+    `${opponent().name} 경기, ${myTeam()} 대 ${opponent().team}! 플레이볼!`);
+  await flash(resume?'경기 재개!':'플레이볼!','#6f8cff',900);
   while(!G.over){
+    if(G.half==='bot'){ await endInning(); continue; }
+    career.save(G);
     await playPitch();
-    if(G.endInning) await endInning();
+    if(G.tryout) G.over=G.st.qOk>=rules.tryoutGoal || G.endInning;
+    else if(G.endInning) await endInning();
   }
   setTip(''); finishGame();
 }
-function finishGame(){
-  const win=G.me>G.opp, rd=ROUNDS[round], last=round===ROUNDS.length-1;
-  $('rsScore').textContent=`우리팀 ${G.me} : ${G.opp} ${rd.team}`;
-  const st=G.st, rate=st.qAll?Math.round(st.qOk/st.qAll*100):0;
-  $('rsStars').textContent='★'.repeat(rate>=90?3:rate>=60?2:rate>0?1:0).padEnd(3,'☆');
-  $('rsStats').innerHTML=`<div><b>${rate}%</b>퀴즈 정답</div><div><b>${st.hits}</b>안타</div><div><b>${st.hr}</b>홈런</div><div><b>${st.k}</b>삼진 잡기</div>`;
-  if(win) setTimeout(()=>sfx('cheer'),200);
-  if(win&&last){
-    $('rsIcon').textContent='🏆';$('rsTitle').textContent='전국 우승!';
-    $('rsText').textContent='모든 상대를 꺾고 퀴즈 야구왕이 되었어요!';
-    $('btnNext').textContent='처음부터 다시';
-    $('btnNext').onclick=()=>{round=0;startRound();};
-  } else if(win){
-    $('rsIcon').textContent='🎉';$('rsTitle').textContent='승리!';
-    $('rsText').textContent=`${ROUNDS[round+1].name} 진출! 다음 상대는 ${ROUNDS[round+1].team}예요.`;
-    $('btnNext').textContent='다음 라운드 ▶';
-    $('btnNext').onclick=()=>{round++;startRound();};
-  } else {
-    $('rsIcon').textContent='😢';$('rsTitle').textContent='아쉬운 패배';
-    $('rsText').textContent='괜찮아요! 다시 도전해 볼까요?';
-    $('btnNext').textContent='다시 도전!';
-    $('btnNext').onclick=()=>startRound();
-  }
+function showResult(){
+  $('rsEye').textContent=`선구안 ${player.eye} · 칸 선택 ${pickSeconds()}초`;
+  $('btnRetry').hidden=!player.pending.length;
+  $('btnRetry').textContent=`오답 다시 풀기 ${player.pending.length}개 · 선구안 키우기`;
   showOv('result');
 }
-$('btnStart').onclick=()=>{round=0;startRound();};
-$('btnGo').onclick=()=>runGame();
-$('btnHome').onclick=()=>{round=0;showOv('title');};
+function finishGame(){
+  const win=G.me>G.opp,rd=opponent(),last=G.round===ROUNDS.length-1;
+  const st=G.st,rate=st.qAll?Math.round(st.qOk/st.qAll*100):0;
+  const team=myTeam();
+  const {passed,completeXP,quizXP}=career.finish(G);
+  $('rsScore').textContent=G.tryout?`선발전 정답 ${st.qOk} / ${rules.tryoutGoal}개`:`${team} ${G.me} : ${G.opp} ${rd.team}`;
+  $('rsStars').textContent='★'.repeat(rate>=90?3:rate>=60?2:rate>0?1:0).padEnd(3,'☆');
+  $('rsStats').innerHTML=`<div><b>${rate}%</b>퀴즈 정답</div><div><b>${st.hits}</b>안타</div><div><b>${st.hr}</b>홈런</div><div><b>${st.k}</b>삼진 잡기</div>`;
+  $('earnedXP').textContent=`타격 경험치 +${completeXP+quizXP}점 · 총 ${player.xp}점`;
+  $('earnedDetails').textContent=(G.tryout?'':`경기 완료 +${completeXP}점 · `)+`정답 ${st.qOk}개 +${quizXP}점`;
+  if(G.tryout?passed:win) setTimeout(()=>sfx('cheer'),200);
+  const next=$('btnNext');
+  if(G.tryout){
+    $('rsIcon').textContent=passed?'🏆':'⚾';
+    $('rsTitle').textContent=passed?'대학 선발전 합격!':'한 번 더 도전해요!';
+    $('rsText').textContent=passed?'이제 대학 선수예요. 하늘대 유니폼을 받았어요!':
+      `3아웃 전에 정답 ${rules.tryoutGoal}개를 맞혀 봐요. 바로 다시 도전할 수 있어요.`;
+    next.textContent=passed?'새 유니폼 입기':'선발전 다시 도전';
+    next.onclick=()=>{if(passed){career.equip('college');openLocker(true);}else startRound(true);};
+  } else {
+    $('rsIcon').textContent=win?(last?'🏆':'🎉'):'⚾';
+    $('rsTitle').textContent=win?(last?'전국 우승!':'승리!'):'아쉬운 패배';
+    const message=win?(last?'모든 상대를 꺾고 퀴즈 야구왕이 되었어요!':`${ROUNDS[player.round].name} 진출!`):'져도 한 뼘 더 자랐어요!';
+    const ready=career.eligible();
+    $('rsText').textContent=message+(ready?' 대학 선발전이 열렸어요!':
+      player.stage==='student'?` 선발전까지 ${rules.qualifyingXP-player.xp}점 남았어요.`:'');
+    next.textContent=ready?'대학 선발전 도전':win?(last?'새 리그 시작':'다음 라운드'):'다시 도전!';
+    next.onclick=()=>startRound(ready);
+  }
+  showResult();
+}
+
+$('btnLeague').onclick=()=>startRound();
+$('btnGo').onclick=runGame;
+$('btnHome').onclick=$('btnIntroBack').onclick=$('btnLockerBack').onclick=$('btnHelpBack').onclick=home;
+$('btnAbandon').onclick=()=>{
+  if(confirm('이 경기의 점수와 보상을 포기할까요? 이전 경기의 선수 기록은 남아요.')){
+    career.save(null);home();
+  }
+};
+$('btnHelp').onclick=help;
+$('btnReview').onclick=()=>review(home);
+$('btnRetry').onclick=()=>review(showResult);
+$('btnLocker').onclick=()=>openLocker();
+$('btnWearNext').onclick=()=>startRound();
+document.querySelectorAll('[data-kit]').forEach(b=>{
+  b.onclick=()=>{if(career.equip(b.dataset.kit)){sfx('pop');displayKit();showSaveStatus();}};
+});
+sprites['batter-ready'].addEventListener('load',displayKit);
+home();
 $('mute').addEventListener('pointerdown',e=>e.stopPropagation());
 $('mute').onclick=()=>{SFX.on=!SFX.on;$('mute').textContent=SFX.on?'🔊':'🔇';if(SFX.ambGain)SFX.ambGain.gain.value=SFX.on?.22:0;if(SFX.on)sfx('click');};
 })();
